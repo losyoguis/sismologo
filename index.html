@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sismólogo MJB · Estación Sismológica Educativa</title>
+<meta name="description" content="Sismólogo MJB: estación sismológica educativa con simulador, ESP32 y ADXL355.">
+<meta name="robots" content="index,follow">
+<meta property="og:title" content="Sismólogo MJB">
+<meta property="og:description" content="Estación Sismológica Educativa · I.E. Manuel J. Betancur">
+<meta property="og:type" content="website">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0b1220">
+<style>
+:root{
+  --bg:#07111f; --panel:#0d1b2b; --panel2:#102235; --line:#20364e;
+  --text:#eef7ff; --muted:#9cb1c7; --accent:#4fd1c5; --accent2:#60a5fa;
+  --ok:#34d399; --warn:#fbbf24; --hot:#fb923c; --danger:#f87171;
+  --shadow:0 18px 45px rgba(0,0,0,.28); --radius:20px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+  radial-gradient(circle at 10% -10%,rgba(79,209,197,.15),transparent 26%),
+  radial-gradient(circle at 100% 0%,rgba(96,165,250,.13),transparent 26%),
+  var(--bg);
+  color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+button,input,select{font:inherit}
+a{color:var(--accent)}
+.shell{max-width:1480px;margin:auto;padding:18px}
+.topbar{
+ display:flex;gap:16px;align-items:center;justify-content:space-between;padding:16px 18px;
+ background:rgba(13,27,43,.86);border:1px solid var(--line);border-radius:var(--radius);
+ box-shadow:var(--shadow);position:sticky;top:10px;z-index:50;backdrop-filter:blur(14px)
+}
+.brand{display:flex;gap:12px;align-items:center}.logo{font-size:34px}
+.brand h1{font-size:clamp(20px,3vw,30px);margin:0}.brand p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.status-wrap{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.badge{border:1px solid var(--line);border-radius:999px;padding:8px 11px;color:var(--muted);font-size:13px;background:#091727}
+.badge strong{color:var(--text)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:7px;background:var(--ok);box-shadow:0 0 14px var(--ok)}
+.grid{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;margin-top:16px}
+.sidebar,.card{
+ background:linear-gradient(180deg,rgba(16,34,53,.98),rgba(11,26,41,.98));
+ border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)
+}
+.sidebar{padding:14px;height:max-content;position:sticky;top:102px}
+.navbtn{
+ width:100%;text-align:left;border:0;background:transparent;color:var(--muted);padding:11px 12px;
+ border-radius:12px;cursor:pointer;display:flex;align-items:center;gap:9px;margin:2px 0
+}
+.navbtn:hover,.navbtn.active{background:#132a42;color:var(--text)}
+main{min-width:0}
+.card{padding:18px;margin-bottom:16px}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:16px}
+.hero h2{font-size:clamp(26px,4vw,42px);margin:0 0 8px;line-height:1.05}
+.hero p{color:var(--muted);line-height:1.55}
+.notice{border-left:4px solid var(--warn);background:rgba(251,191,36,.08);padding:12px 14px;border-radius:12px;color:#f8e8b0;font-size:13px}
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{
+ border:1px solid var(--line);background:#10253a;color:var(--text);padding:10px 13px;border-radius:12px;
+ cursor:pointer;font-weight:700;transition:.2s transform,.2s background
+}
+.btn:hover{transform:translateY(-1px);background:#173451}
+.btn.primary{background:linear-gradient(135deg,#168d86,#2563a8);border-color:transparent}
+.btn.danger{background:#3a1620;border-color:#6c2736}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.station-box{padding:16px;border:1px solid var(--line);border-radius:16px;background:#091827}
+.station-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed #1d334a}
+.station-row:last-child{border-bottom:0}.station-row span{color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:14px 0}
+.kpi{background:#091827;border:1px solid var(--line);border-radius:16px;padding:14px}
+.kpi .label{color:var(--muted);font-size:12px}.kpi .value{font-size:clamp(20px,2vw,28px);font-weight:800;margin-top:4px}
+.kpi .unit{color:var(--muted);font-size:12px}
+.section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.section-title h3{margin:0;font-size:20px}.section-title small{color:var(--muted)}
+.chart-wrap{position:relative;height:420px;background:#050d17;border:1px solid #1c3349;border-radius:16px;overflow:hidden}
+canvas{width:100%;height:100%;display:block}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;color:var(--muted);font-size:13px}
+.legend i{width:12px;height:3px;display:inline-block;margin-right:5px;vertical-align:middle}
+.lx{background:#5eead4}.ly{background:#60a5fa}.lz{background:#fbbf24}.lr{background:#f87171}
+.form-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+.field input,.field select{
+ width:100%;padding:10px 11px;border-radius:11px;border:1px solid var(--line);background:#091827;color:var(--text)
+}
+.slider-row{display:flex;align-items:center;gap:10px}.slider-row input{flex:1}
+.event-banner{
+ border:1px solid #284764;background:#0a1a2a;border-radius:16px;padding:16px;display:flex;align-items:center;justify-content:space-between;gap:12px
+}
+.semaphore{display:flex;gap:8px;align-items:center}
+.light{width:16px;height:16px;border-radius:50%;opacity:.18}
+.light.green{background:var(--ok)}.light.yellow{background:var(--warn)}.light.orange{background:var(--hot)}.light.red{background:var(--danger)}
+.light.on{opacity:1;box-shadow:0 0 16px currentColor}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px}
+table{width:100%;border-collapse:collapse;min-width:840px}
+th,td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:13px}
+th{background:#0a1a2a;color:#c8d9e9;position:sticky;top:0}
+td{color:#d8e6f3}tr:last-child td{border-bottom:0}
+.pill{display:inline-block;border-radius:999px;padding:5px 8px;font-weight:700;font-size:11px}
+.pill.sim{background:#16304b;color:#a8d2ff}.pill.event{background:#3d2510;color:#ffd38a}
+.edu-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.edu{background:#091827;border:1px solid var(--line);border-radius:16px;padding:15px}
+.edu h4{margin:0 0 7px}.edu p{margin:0;color:var(--muted);font-size:13px;line-height:1.45}
+.footer{color:var(--muted);font-size:12px;text-align:center;padding:8px 0 24px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.hidden{display:none!important}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:18px;z-index:100}
+.modal-box{width:min(720px,100%);background:#0d1b2b;border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:var(--shadow)}
+.modal-box h3{margin-top:0}
+.code{background:#050d17;border:1px solid var(--line);padding:12px;border-radius:12px;overflow:auto;color:#b9d7f3}
+@media(max-width:1000px){
+ .grid{grid-template-columns:1fr}.sidebar{position:relative;top:auto;display:flex;overflow:auto;gap:4px}
+ .navbtn{width:auto;white-space:nowrap}.hero{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}
+ .form-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:620px){
+ .shell{padding:10px}.topbar{position:relative;top:auto;align-items:flex-start}.status-wrap{display:none}
+ .kpis,.form-grid,.edu-grid{grid-template-columns:1fr}.chart-wrap{height:340px}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">🌎</div>
+      <div>
+        <h1>Sismólogo MJB</h1>
+        <p>Estación Sismológica Educativa · I.E. Manuel J. Betancur</p>
+      </div>
+    </div>
+    <div class="status-wrap">
+      <div class="badge"><span class="dot" id="topDot"></span><strong id="topStatus">SIMULADOR LISTO</strong></div>
+      <div class="badge">🕐 <strong id="clock">--:--:--</strong></div>
+      <div class="badge">📊 <strong id="sampleBadge">50 Hz</strong></div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <aside class="sidebar">
+      <button class="navbtn active" data-target="inicio">🏠 Inicio</button>
+      <button class="navbtn" data-target="vivo">📈 Monitoreo en vivo</button>
+      <button class="navbtn" data-target="eventos">⚡ Eventos detectados</button>
+      <button class="navbtn" data-target="historico">🗂️ Histórico</button>
+      <button class="navbtn" data-target="estacion">📡 Estación</button>
+      <button class="navbtn" data-target="github">🐙 GitHub Pages</button>
+      <button class="navbtn" data-target="aula">🎓 Aula sísmica</button>
+    </aside>
+
+    <main>
+      <section class="card hero" id="inicio">
+        <div>
+          <div class="pill sim">MODO EDUCATIVO / SIMULADO</div>
+          <h2>Observar el movimiento.<br>Convertirlo en aprendizaje.</h2>
+          <p>Prototipo web para registrar aceleraciones en tres ejes, visualizar un sismograma en tiempo real, detectar eventos de vibración y construir un histórico de observaciones.</p>
+          <div class="notice"><strong>Importante:</strong> esta herramienta es educativa y experimental. No es un sistema oficial de alerta temprana, no determina por sí sola la magnitud de un sismo y no sustituye los registros del Servicio Geológico Colombiano. En GitHub Pages se ejecuta bajo HTTPS, por lo que navegadores compatibles pueden solicitar acceso al ESP32 mediante Web Serial.</div>
+          <div class="controls">
+            <button class="btn primary" id="startBtn">▶ Iniciar monitoreo</button>
+            <button class="btn" id="pauseBtn" disabled>⏸ Pausar</button>
+            <button class="btn" id="simulateBtn">⚡ Simular evento</button>
+            <button class="btn" id="serialBtn">🔌 Conectar ESP32</button>
+            <button class="btn" id="importCsvBtn">📂 Importar CSV</button>
+            <input id="csvFileInput" type="file" accept=".csv,text/csv" style="display:none">
+            <button class="btn" id="calibrateBtn" disabled>🎯 Calibrar sensor</button>
+          </div>
+        </div>
+        <div class="station-box">
+          <div class="station-row"><span>Estación</span><strong>MJB-001</strong></div>
+          <div class="station-row"><span>Ubicación</span><strong>San Antonio de Prado, Medellín</strong></div>
+          <div class="station-row"><span>Modo</span><strong id="modeLabel">Simulador</strong></div>
+          <div class="station-row"><span>Sensor objetivo</span><strong>ADXL355</strong></div>
+          <div class="station-row"><span>Controlador objetivo</span><strong>ESP32</strong></div>
+          <div class="station-row"><span>Frecuencia</span><strong id="freqLabel">50 muestras/s</strong></div>
+          <div class="station-row"><span>Sesión</span><strong id="sessionTime">00:00:00</strong></div>
+        </div>
+      </section>
+
+      <section class="card" id="vivo">
+        <div class="section-title">
+          <div><h3>📈 Monitoreo en vivo</h3><small>Sismograma educativo · aceleración relativa por eje</small></div>
+          <div class="pill sim" id="liveModePill">SIMULADOR</div>
+        </div>
+
+        <div class="kpis">
+          <div class="kpi"><div class="label">Eje X</div><div class="value" id="kx">0.000</div><div class="unit">m/s²</div></div>
+          <div class="kpi"><div class="label">Eje Y</div><div class="value" id="ky">0.000</div><div class="unit">m/s²</div></div>
+          <div class="kpi"><div class="label">Eje Z</div><div class="value" id="kz">0.000</div><div class="unit">m/s²</div></div>
+          <div class="kpi"><div class="label">Resultante</div><div class="value" id="kr">0.000</div><div class="unit">m/s²</div></div>
+          <div class="kpi"><div class="label">PGA sesión</div><div class="value" id="kpga">0.000</div><div class="unit">m/s²</div></div>
+        </div>
+
+        <div class="event-banner">
+          <div>
+            <strong id="eventText">Estado: normal</strong>
+            <div style="color:var(--muted);font-size:13px;margin-top:3px" id="eventSub">Sin eventos en análisis.</div>
+          </div>
+          <div class="semaphore" title="Semáforo educativo, no oficial">
+            <span class="light green on" id="lg"></span>
+            <span class="light yellow" id="lyel"></span>
+            <span class="light orange" id="lo"></span>
+            <span class="light red" id="lr"></span>
+          </div>
+        </div>
+
+        <div class="chart-wrap" style="margin-top:12px"><canvas id="chart"></canvas></div>
+        <div class="legend">
+          <span><i class="lx"></i>X</span><span><i class="ly"></i>Y</span><span><i class="lz"></i>Z</span><span><i class="lr"></i>Resultante</span>
+        </div>
+
+        <div class="form-grid" style="margin-top:15px">
+          <div class="field">
+            <label>Frecuencia de muestreo</label>
+            <select id="sampleRate">
+              <option value="25">25 Hz</option>
+              <option value="50" selected>50 Hz</option>
+              <option value="100">100 Hz</option>
+              <option value="125">125 Hz (ADXL355)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Umbral de detección: <span id="thresholdValue">0.020</span> m/s²</label>
+            <div class="slider-row"><input id="threshold" type="range" min="0.002" max="0.500" value="0.020" step="0.002"></div>
+          </div>
+          <div class="field">
+            <label>Ruido base del simulador</label>
+            <select id="noiseLevel">
+              <option value="0.006">Muy bajo</option>
+              <option value="0.015" selected>Normal</option>
+              <option value="0.035">Alto</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Intensidad del evento simulado</label>
+            <select id="eventPower">
+              <option value="0.18">Suave</option>
+              <option value="0.45" selected>Media</option>
+              <option value="0.90">Fuerte</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="btn" id="resetBtn">↺ Reiniciar sesión</button>
+          <button class="btn" id="exportCsvBtn">⬇ Exportar CSV de sesión</button>
+          <button class="btn" id="snapshotBtn">🖼 Guardar sismograma PNG</button>
+        </div>
+      </section>
+
+      <section class="card" id="eventos">
+        <div class="section-title">
+          <div><h3>⚡ Eventos detectados</h3><small>Registro automático cuando la señal supera el umbral configurado</small></div>
+          <button class="btn" id="manualEventBtn">+ Registrar observación</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Fecha y hora</th><th>Tipo</th><th>Pico</th><th>Duración</th><th>Modo</th><th>Observación</th></tr></thead>
+            <tbody id="eventsBody"><tr><td colspan="6" style="color:var(--muted)">Aún no hay eventos registrados.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="historico">
+        <div class="section-title">
+          <div><h3>🗂️ Histórico local</h3><small>Se conserva en este navegador mediante localStorage</small></div>
+        </div>
+        <div class="kpis" style="grid-template-columns:repeat(4,1fr)">
+          <div class="kpi"><div class="label">Eventos guardados</div><div class="value" id="hCount">0</div></div>
+          <div class="kpi"><div class="label">Pico máximo</div><div class="value" id="hPeak">0.000</div><div class="unit">m/s²</div></div>
+          <div class="kpi"><div class="label">Simulados</div><div class="value" id="hSim">0</div></div>
+          <div class="kpi"><div class="label">Sensor real</div><div class="value" id="hReal">0</div></div>
+        </div>
+        <div class="controls">
+          <button class="btn" id="exportEventsBtn">⬇ Exportar histórico CSV</button>
+          <button class="btn danger" id="clearHistoryBtn">🗑 Borrar histórico</button>
+        </div>
+      </section>
+
+      <section class="card" id="estacion">
+        <div class="section-title"><div><h3>📡 Estación MJB-001</h3><small>Preparada para evolución hacia hardware real</small></div></div>
+        <div class="form-grid">
+          <div class="field"><label>Nombre de estación</label><input id="stationName" value="MJB-001"></div>
+          <div class="field"><label>Institución</label><input value="I.E. Manuel J. Betancur" disabled></div>
+          <div class="field"><label>Sector</label><input value="San Antonio de Prado, Medellín" disabled></div>
+          <div class="field"><label>Sensor esperado</label><input value="ADXL355" disabled></div>
+        </div>
+        <p style="color:var(--muted);line-height:1.55">Cuando conectemos el ESP32, el navegador podrá recibir líneas de datos por USB usando Web Serial. El formato esperado es:</p>
+        <div class="code mono">x,y,z<br>0.0031,-0.0018,0.0074<br>0.0035,-0.0012,0.0081</div>
+        <div class="notice" style="margin-top:12px">Esta versión está preparada para GitHub Pages. Al publicarse bajo HTTPS, puede usar Web Serial en navegadores Chromium compatibles (como Chrome o Edge) siempre que el navegador y el dispositivo permitan esta API. La autorización del puerto siempre la concede el usuario.</div>
+      </section>
+
+
+      <section class="card" id="github">
+        <div class="section-title">
+          <div><h3>🐙 Publicación y datos</h3><small>Versión optimizada para GitHub Pages</small></div>
+        </div>
+        <div class="edu-grid">
+          <div class="edu"><h4>HTTPS automático</h4><p>Al publicarse con GitHub Pages, la aplicación queda disponible desde una URL HTTPS, requisito importante para utilizar APIs web sensibles como Web Serial.</p></div>
+          <div class="edu"><h4>Sin servidor</h4><p>Todo el simulador, los gráficos, el histórico local y la lectura USB se ejecutan en el navegador. Esta V3 no necesita PHP, Node.js ni una base de datos para funcionar.</p></div>
+          <div class="edu"><h4>CSV real</h4><p>Además del ESP32 por USB, puedes importar archivos con columnas x,y,z para analizar registros obtenidos anteriormente o desde otra estación.</p></div>
+        </div>
+      </section>
+
+      <section class="card" id="aula">
+        <div class="section-title"><div><h3>🎓 Aula sísmica</h3><small>Conceptos que el sistema permite explorar</small></div></div>
+        <div class="edu-grid">
+          <div class="edu"><h4>Sismómetro</h4><p>Instrumento que detecta y mide el movimiento del suelo. En nuestra estación educativa, el acelerómetro MEMS cumple la función de sensor.</p></div>
+          <div class="edu"><h4>Sismograma</h4><p>Representación del movimiento registrado a lo largo del tiempo. Aquí observamos los tres ejes X, Y y Z.</p></div>
+          <div class="edu"><h4>PGA</h4><p>Peak Ground Acceleration: valor máximo de aceleración observado durante un evento. En modo simulador es solo un indicador didáctico.</p></div>
+          <div class="edu"><h4>Ondas P y S</h4><p>En un sismo real llegan en momentos diferentes. El simulador introduce dos grupos de oscilaciones para visualizar esa idea sin afirmar que reproduce un terremoto real.</p></div>
+          <div class="edu"><h4>Magnitud ≠ aceleración</h4><p>Una amplitud grande en nuestro sensor no permite asignar por sí sola una magnitud sísmica. Los eventos oficiales deben contrastarse con redes sismológicas.</p></div>
+          <div class="edu"><h4>Ciencia ciudadana</h4><p>Los estudiantes pueden diseñar experimentos, comparar superficies, distancias y fuentes de vibración, documentando sus resultados con datos.</p></div>
+        </div>
+      </section>
+
+      <div class="footer">Sismólogo MJB · GitHub Pages Edition · Proyecto educativo · No utilizar para decisiones de emergencia.</div>
+    </main>
+  </div>
+</div>
+
+<div class="modal hidden" id="modal">
+  <div class="modal-box">
+    <h3 id="modalTitle">Observación</h3>
+    <div id="modalContent"></div>
+    <div class="controls" style="justify-content:flex-end"><button class="btn" id="modalClose">Cerrar</button></div>
+  </div>
+</div>
+
+<script>
+(() => {
+"use strict";
+
+const $ = s => document.querySelector(s);
+const canvas = $("#chart");
+const ctx = canvas.getContext("2d");
+const state = {
+  running:false, mode:"sim", timer:null, startedAt:null,
+  sampleRate:50, threshold:0.18, pga:0, samples:[],
+  maxPoints:1000, eventActive:false, eventStart:null, eventPeak:0,
+  eventBelowCount:0, simulatedWave:null, serialPort:null, serialReader:null,
+  latest:{x:0,y:0,z:0,r:0}
+};
+const colors = {x:"#5eead4",y:"#60a5fa",z:"#fbbf24",r:"#f87171"};
+
+function nowClock(){
+  const d=new Date();
+  $("#clock").textContent=d.toLocaleTimeString("es-CO",{hour12:false});
+  if(state.startedAt){
+    const sec=Math.floor((Date.now()-state.startedAt)/1000);
+    const h=String(Math.floor(sec/3600)).padStart(2,"0");
+    const m=String(Math.floor((sec%3600)/60)).padStart(2,"0");
+    const s=String(sec%60).padStart(2,"0");
+    $("#sessionTime").textContent=`${h}:${m}:${s}`;
+  }
+}
+setInterval(nowClock,500); nowClock();
+
+document.querySelectorAll(".navbtn").forEach(btn=>{
+  btn.addEventListener("click",()=>{
+    document.querySelectorAll(".navbtn").forEach(b=>b.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById(btn.dataset.target).scrollIntoView({behavior:"smooth",block:"start"});
+  });
+});
+
+function resizeCanvas(){
+  const rect=canvas.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+  canvas.width=Math.max(1,Math.floor(rect.width*dpr));
+  canvas.height=Math.max(1,Math.floor(rect.height*dpr));
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  draw();
+}
+new ResizeObserver(resizeCanvas).observe(canvas);
+
+function drawGrid(w,h){
+  ctx.clearRect(0,0,w,h);
+  ctx.strokeStyle="#10253a"; ctx.lineWidth=1;
+  for(let i=1;i<8;i++){ const x=(w/8)*i; ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke(); }
+  for(let i=1;i<6;i++){ const y=(h/6)*i; ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke(); }
+  ctx.strokeStyle="#2a4158";
+  ctx.beginPath();ctx.moveTo(0,h/2);ctx.lineTo(w,h/2);ctx.stroke();
+}
+function draw(){
+  const w=canvas.clientWidth,h=canvas.clientHeight; drawGrid(w,h);
+  if(!state.samples.length) return;
+  const visible=state.samples.slice(-state.maxPoints);
+  let maxAbs=0.08;
+  visible.forEach(p=>{maxAbs=Math.max(maxAbs,Math.abs(p.x),Math.abs(p.y),Math.abs(p.z),Math.abs(p.r));});
+  const scale=(h*0.40)/maxAbs;
+  const drawLine=(key,color)=>{
+    ctx.strokeStyle=color;ctx.lineWidth=key==="r"?1.2:1.5;ctx.beginPath();
+    visible.forEach((p,i)=>{
+      const x=i/(Math.max(1,visible.length-1))*w;
+      const val= key==="r" ? (p.r - (visible[0]?.r||0)) : p[key];
+      const y=h/2-val*scale;
+      if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+    });ctx.stroke();
+  };
+  drawLine("x",colors.x);drawLine("y",colors.y);drawLine("z",colors.z);
+}
+
+function gaussianNoise(){ return (Math.random()+Math.random()+Math.random()+Math.random()-2); }
+
+function simulatedSample(){
+  const noise=parseFloat($("#noiseLevel").value);
+  let x=gaussianNoise()*noise, y=gaussianNoise()*noise, z=gaussianNoise()*noise;
+  if(state.simulatedWave){
+    const w=state.simulatedWave, t=(performance.now()-w.start)/1000;
+    if(t>w.duration){ state.simulatedWave=null; }
+    else{
+      // Paquete P primero, paquete S después: ilustración educativa, no modelo físico.
+      const pEnv=Math.exp(-Math.pow((t-1.4)/0.75,2));
+      const sEnv=Math.exp(-Math.pow((t-4.1)/1.7,2));
+      const tail=t>4?Math.exp(-(t-4)/3.8):0;
+      x += w.power*(0.28*pEnv*Math.sin(2*Math.PI*7.2*t) + 0.72*sEnv*Math.sin(2*Math.PI*3.4*t) + .18*tail*Math.sin(2*Math.PI*1.7*t));
+      y += w.power*(0.20*pEnv*Math.sin(2*Math.PI*6.4*t+.4) + 0.60*sEnv*Math.sin(2*Math.PI*2.7*t+.7) + .16*tail*Math.sin(2*Math.PI*1.3*t));
+      z += w.power*(0.35*pEnv*Math.sin(2*Math.PI*8.1*t+.2) + 0.45*sEnv*Math.sin(2*Math.PI*3.0*t+.1) + .12*tail*Math.sin(2*Math.PI*1.9*t));
+    }
+  }
+  return {x,y,z};
+}
+
+function ingest(x,y,z,source=state.mode){
+  x=Number(x)||0;y=Number(y)||0;z=Number(z)||0;
+  // Datos mostrados como aceleración dinámica aproximada; gravedad ya debería retirarse en firmware real.
+  const r=Math.sqrt(x*x+y*y+z*z);
+  const p={t:Date.now(),x,y,z,r,source};
+  state.latest=p; state.samples.push(p);
+  const hardLimit=state.sampleRate*60*10; // 10 min en memoria
+  if(state.samples.length>hardLimit) state.samples.splice(0,state.samples.length-hardLimit);
+  state.pga=Math.max(state.pga,r);
+  $("#kx").textContent=x.toFixed(4);$("#ky").textContent=y.toFixed(4);$("#kz").textContent=z.toFixed(4);
+  $("#kr").textContent=r.toFixed(4);$("#kpga").textContent=state.pga.toFixed(4);
+  detectEvent(p);
+  draw();
+}
+
+function detectEvent(p){
+  const th=state.threshold;
+  if(p.r>=th){
+    if(!state.eventActive){
+      state.eventActive=true; state.eventStart=p.t; state.eventPeak=p.r; state.eventBelowCount=0;
+      setEventState("orange","Movimiento significativo","Evento de vibración en análisis…");
+    }else state.eventPeak=Math.max(state.eventPeak,p.r);
+  }else if(state.eventActive){
+    state.eventBelowCount++;
+    if(state.eventBelowCount>=Math.max(8,Math.floor(state.sampleRate*1.2))){
+      const duration=(p.t-state.eventStart)/1000;
+      saveEvent({
+        time:state.eventStart,type:"Vibración detectada",peak:state.eventPeak,duration,
+        mode:state.mode==="serial"?"Sensor real":"Simulador",
+        note:state.mode==="sim"?"Detección automática del prototipo.":"Detección automática desde ESP32."
+      });
+      state.eventActive=false;state.eventStart=null;state.eventPeak=0;state.eventBelowCount=0;
+      setEventState("green","Estado: normal","Evento finalizado y guardado.");
+      setTimeout(()=>{if(!state.eventActive)setEventState("green","Estado: normal","Sin eventos en análisis.");},2500);
+    }
+  } else {
+    const ratio=p.r/th;
+    if(ratio>.70)setEventState("yellow","Vibración leve","La señal se aproxima al umbral.");
+    else setEventState("green","Estado: normal","Sin eventos en análisis.");
+  }
+}
+
+function setEventState(level,title,sub){
+  $("#eventText").textContent=title;$("#eventSub").textContent=sub;
+  ["lg","lyel","lo","lr"].forEach(id=>$("#"+id).classList.remove("on"));
+  ({green:"#lg",yellow:"#lyel",orange:"#lo",red:"#lr"}[level] && $(({green:"#lg",yellow:"#lyel",orange:"#lo",red:"#lr"})[level]).classList.add("on"));
+}
+
+function startTimer(){
+  stopTimer();
+  state.timer=setInterval(()=>{
+    if(state.running && state.mode==="sim"){
+      const s=simulatedSample();ingest(s.x,s.y,s.z,"sim");
+    }
+  },1000/state.sampleRate);
+}
+function stopTimer(){ if(state.timer){clearInterval(state.timer);state.timer=null;} }
+
+function start(){
+  if(!state.startedAt)state.startedAt=Date.now();
+  state.running=true;
+  $("#startBtn").disabled=true;$("#pauseBtn").disabled=false;
+  $("#topStatus").textContent=state.mode==="sim"?"SIMULANDO":"SENSOR EN LÍNEA";
+  if(state.mode==="sim")startTimer();
+}
+function pause(){
+  state.running=false;stopTimer();
+  $("#startBtn").disabled=false;$("#pauseBtn").disabled=true;$("#startBtn").textContent="▶ Continuar monitoreo";
+  $("#topStatus").textContent="PAUSADO";
+}
+
+$("#startBtn").onclick=start; $("#pauseBtn").onclick=pause;
+$("#simulateBtn").onclick=()=>{
+  if(state.mode!=="sim"){showModal("Modo sensor activo","Desconecta primero el sensor real para volver al simulador.");return;}
+  if(!state.running)start();
+  const power=parseFloat($("#eventPower").value);
+  state.simulatedWave={start:performance.now(),duration:10,power};
+  $("#eventSub").textContent="Se está generando una señal simulada con paquetes de ondas educativos.";
+};
+$("#sampleRate").onchange=e=>{
+  state.sampleRate=parseInt(e.target.value,10);
+  $("#sampleBadge").textContent=state.sampleRate+" Hz";$("#freqLabel").textContent=state.sampleRate+" muestras/s";
+  state.maxPoints=state.sampleRate*20;
+  if(state.running&&state.mode==="sim")startTimer();
+};
+$("#threshold").oninput=e=>{state.threshold=parseFloat(e.target.value);$("#thresholdValue").textContent=state.threshold.toFixed(3);};
+
+$("#resetBtn").onclick=()=>{
+  state.samples=[];state.pga=0;state.startedAt=state.running?Date.now():null;state.eventActive=false;state.simulatedWave=null;
+  $("#kpga").textContent="0.000";$("#sessionTime").textContent="00:00:00";draw();setEventState("green","Estado: normal","Sesión reiniciada.");
+};
+
+function csvDownload(filename, rows){
+  const esc=v=>`"${String(v??"").replaceAll('"','""')}"`;
+  const csv=rows.map(r=>r.map(esc).join(",")).join("\n");
+  const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$("#exportCsvBtn").onclick=()=>{
+  if(!state.samples.length){showModal("Sin datos","Inicia el monitoreo para generar datos antes de exportar.");return;}
+  csvDownload("sismologo_mjb_sesion.csv",[["timestamp","fecha_hora","x_ms2","y_ms2","z_ms2","resultante_ms2","modo"],
+    ...state.samples.map(p=>[p.t,new Date(p.t).toISOString(),p.x.toFixed(6),p.y.toFixed(6),p.z.toFixed(6),p.r.toFixed(6),p.source])]);
+};
+$("#snapshotBtn").onclick=()=>{
+  const a=document.createElement("a");a.download="sismograma_mjb.png";a.href=canvas.toDataURL("image/png");a.click();
+};
+
+function getEvents(){try{return JSON.parse(localStorage.getItem("sismologoMJB.events")||"[]")}catch{return[]}}
+function setEvents(v){localStorage.setItem("sismologoMJB.events",JSON.stringify(v))}
+function saveEvent(ev){
+  const arr=getEvents();arr.unshift(ev);setEvents(arr.slice(0,500));renderEvents();
+}
+function renderEvents(){
+  const arr=getEvents(), body=$("#eventsBody");
+  if(!arr.length) body.innerHTML='<tr><td colspan="6" style="color:var(--muted)">Aún no hay eventos registrados.</td></tr>';
+  else body.innerHTML=arr.map(ev=>`<tr>
+    <td>${new Date(ev.time).toLocaleString("es-CO")}</td>
+    <td><span class="pill event">${escapeHtml(ev.type)}</span></td>
+    <td>${Number(ev.peak||0).toFixed(3)} m/s²</td>
+    <td>${Number(ev.duration||0).toFixed(2)} s</td>
+    <td>${escapeHtml(ev.mode||"")}</td>
+    <td>${escapeHtml(ev.note||"")}</td></tr>`).join("");
+  $("#hCount").textContent=arr.length;
+  $("#hPeak").textContent=(arr.reduce((m,e)=>Math.max(m,Number(e.peak)||0),0)).toFixed(3);
+  $("#hSim").textContent=arr.filter(e=>e.mode==="Simulador").length;
+  $("#hReal").textContent=arr.filter(e=>e.mode==="Sensor real").length;
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+renderEvents();
+
+$("#manualEventBtn").onclick=()=>{
+  const note=prompt("Observación del evento (ej.: paso de camión, salto, puerta, vibración de mesa):");
+  if(note===null)return;
+  saveEvent({time:Date.now(),type:"Observación manual",peak:state.latest.r||0,duration:0,mode:state.mode==="serial"?"Sensor real":"Simulador",note:note||"Sin observación"});
+};
+$("#exportEventsBtn").onclick=()=>{
+  const arr=getEvents(); if(!arr.length){showModal("Sin histórico","Todavía no hay eventos guardados.");return;}
+  csvDownload("sismologo_mjb_historico.csv",[["fecha_hora","tipo","pico_ms2","duracion_s","modo","observacion"],
+    ...arr.map(e=>[new Date(e.time).toISOString(),e.type,e.peak,e.duration,e.mode,e.note])]);
+};
+$("#clearHistoryBtn").onclick=()=>{
+  if(confirm("¿Borrar todo el histórico local de eventos?")){setEvents([]);renderEvents();}
+};
+
+function showModal(title,html){
+  $("#modalTitle").textContent=title;$("#modalContent").innerHTML=`<div style="color:var(--muted);line-height:1.55">${html}</div>`;$("#modal").classList.remove("hidden");
+}
+$("#modalClose").onclick=()=>$("#modal").classList.add("hidden");
+$("#modal").addEventListener("click",e=>{if(e.target.id==="modal")$("#modal").classList.add("hidden")});
+
+async function connectSerial(){
+  if(!("serial" in navigator)){
+    showModal("Web Serial no disponible","Este navegador no ofrece Web Serial. Prueba Chrome o Edge de escritorio, o utiliza posteriormente la conexión Wi‑Fi del ESP32.");
+    return;
+  }
+  try{
+    pause();
+    const port=await navigator.serial.requestPort();
+    await port.open({baudRate:115200});
+    state.serialPort=port;state.mode="serial";state.sampleRate=125;state.maxPoints=2500;
+    $("#modeLabel").textContent="ESP32 / USB";$("#liveModePill").textContent="SENSOR REAL";
+    $("#topStatus").textContent="SENSOR EN LÍNEA";$("#serialBtn").textContent="🔌 Sensor conectado";$("#sampleBadge").textContent="125 Hz";$("#freqLabel").textContent="125 muestras/s";$("#calibrateBtn").disabled=false;
+    $("#serialBtn").disabled=true;
+    state.running=true;if(!state.startedAt)state.startedAt=Date.now();
+    $("#startBtn").disabled=true;$("#pauseBtn").disabled=true;
+    readSerialLoop();
+  }catch(err){
+    state.mode="sim";showModal("Conexión cancelada o fallida",escapeHtml(err.message||String(err)));
+  }
+}
+async function readSerialLoop(){
+  const decoder=new TextDecoderStream();
+  state.serialPort.readable.pipeTo(decoder.writable).catch(()=>{});
+  const reader=decoder.readable.getReader();state.serialReader=reader;
+  let buffer="";
+  try{
+    while(true){
+      const {value,done}=await reader.read();if(done)break;
+      buffer+=value;
+      let idx;
+      while((idx=buffer.indexOf("\n"))>=0){
+        const line=buffer.slice(0,idx).trim();buffer=buffer.slice(idx+1);
+        const parts=line.split(/[;,]/).map(Number);
+        if(parts.length>=3&&parts.slice(0,3).every(Number.isFinite))ingest(parts[0],parts[1],parts[2],"serial");
+      }
+    }
+  }catch(err){ console.warn(err); }
+  finally{
+    try{reader.releaseLock()}catch{}
+    showModal("Sensor desconectado","La lectura por USB terminó. Puedes recargar la página para volver al simulador.");
+  }
+}
+
+async function sendSerialCommand(cmd){
+  if(!state.serialPort || !state.serialPort.writable){
+    showModal("Sensor no conectado","Conecta primero el ESP32.");
+    return;
+  }
+  const writer=state.serialPort.writable.getWriter();
+  try{
+    await writer.write(new TextEncoder().encode(cmd+"\n"));
+  } finally {
+    writer.releaseLock();
+  }
+}
+$("#calibrateBtn").onclick=async()=>{
+  if(confirm("Deja el sensor completamente inmóvil. ¿Iniciar recalibración?")){
+    await sendSerialCommand("C");
+    showModal("Calibración enviada","El ESP32 está calculando una nueva línea base. No muevas el sensor durante unos segundos.");
+  }
+};
+$("#serialBtn").onclick=connectSerial;
+
+
+// ===== Importación CSV =====
+$("#importCsvBtn").onclick=()=>$("#csvFileInput").click();
+
+$("#csvFileInput").addEventListener("change", async (ev)=>{
+  const file=ev.target.files?.[0];
+  if(!file) return;
+  try{
+    const text=await file.text();
+    const lines=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+    const imported=[];
+
+    for(const line of lines){
+      if(line.startsWith("#")) continue;
+      const cols=line.split(/[;,\t]/).map(s=>s.trim());
+      if(cols.length < 3) continue;
+
+      const nums=cols.map(Number);
+      let xyz=null;
+
+      // x,y,z directos.
+      if(nums.slice(0,3).every(Number.isFinite)) xyz=nums.slice(0,3);
+      // También acepta timestamp,x,y,z.
+      else if(nums.length>=4 && nums.slice(-3).every(Number.isFinite)) xyz=nums.slice(-3);
+
+      if(!xyz) continue;
+
+      const [x,y,z]=xyz;
+      const r=Math.sqrt(x*x+y*y+z*z);
+      imported.push({t:Date.now()+imported.length*8,x,y,z,r,source:"csv"});
+    }
+
+    if(!imported.length) throw new Error("No se encontraron filas numéricas válidas x,y,z.");
+
+    pause();
+    state.mode="csv";
+    state.samples=imported;
+    state.pga=imported.reduce((m,p)=>Math.max(m,p.r),0);
+    state.latest=imported[imported.length-1];
+    state.startedAt=Date.now();
+
+    $("#modeLabel").textContent="CSV importado";
+    $("#liveModePill").textContent="ARCHIVO CSV";
+    $("#topStatus").textContent="CSV CARGADO";
+
+    const p=state.latest;
+    $("#kx").textContent=p.x.toFixed(4);
+    $("#ky").textContent=p.y.toFixed(4);
+    $("#kz").textContent=p.z.toFixed(4);
+    $("#kr").textContent=p.r.toFixed(4);
+    $("#kpga").textContent=state.pga.toFixed(4);
+    draw();
+
+    showModal(
+      "CSV cargado correctamente",
+      `<strong>${imported.length.toLocaleString("es-CO")}</strong> muestras importadas.<br>` +
+      `PGA máximo del archivo: <strong>${state.pga.toFixed(4)} m/s²</strong>.`
+    );
+  }catch(err){
+    showModal("No se pudo importar el CSV", escapeHtml(err.message||String(err)));
+  }finally{
+    ev.target.value="";
+  }
+});
+
+
+// Ctrl/Cmd + E simula un evento para demostración.
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="e"){$("#simulateBtn").click();e.preventDefault();}});
+
+resizeCanvas();
+})();
+</script>
+</body>
+</html>
